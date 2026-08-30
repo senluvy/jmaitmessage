@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>폴더폰 문자 편집기</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f4;color:#222;font-family:Arial,"Malgun Gothic",sans-serif}
+button,input,textarea{font:inherit}
+.app{width:100%;max-width:1200px;margin:auto;padding:20px}
+h1{font-size:22px;margin:0 0 16px}
+.layout{display:grid;grid-template-columns:minmax(280px,380px) 1fr;gap:20px}
+.panel,.preview-box{background:#fff;border:1px solid #d3d8dd;border-radius:12px;padding:16px}
+.panel h2,.preview-box h2{font-size:16px;margin:0 0 12px}
+label{display:block;font-size:13px;font-weight:bold;margin:12px 0 5px}
+input,textarea{width:100%;border:1px solid #c4cbd1;border-radius:7px;padding:9px;background:#fff}
+input[type="color"]{height:40px;padding:2px;cursor:pointer}
+textarea{min-height:80px;resize:vertical}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+.message-editor{border:1px solid #ddd;border-radius:8px;padding:10px;margin-bottom:10px}
+.message-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px}
+.message-head b{font-size:13px}
+button{border:1px solid #7d8a95;border-radius:7px;background:#f5f7f8;padding:8px 12px;cursor:pointer}
+button:hover{background:#e8edf0}
+.primary{background:#5c9ad2;color:#fff;border-color:#4679a7}
+.danger{color:#a33}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.preview-box{overflow:hidden}
+.preview{width:100%;display:flex;justify-content:center}
+#phone{width:100%;font-family:inherit}
+.note{font-size:12px;color:#66717a;margin-top:8px;line-height:1.5}
+
+/* 폴더폰 내부 스타일 */
+.phone-shell{width:100%;background:#d9d9d9;border:3px solid #555;border-radius:12px;padding:7px;box-shadow:inset 0 0 0 2px #eee,0 3px 8px rgba(0,0,0,.25)}
+.phone-screen{width:100%;background:var(--screen-bg, #b8d9ed);border:3px solid #333;box-shadow:inset 0 0 12px rgba(0,0,0,.25);overflow:hidden}
+.topbar{height:48px;display:flex;align-items:center;background:linear-gradient(rgba(255,255,255,0.4), rgba(0,0,0,0.1));border-bottom:2px solid rgba(0,0,0,0.2);color:#111;font-weight:bold;font-size:20px}
+.nav{width:42px;height:100%;display:flex;align-items:center;justify-content:center;border-right:1px solid rgba(0,0,0,0.15);font-size:24px}
+.title{flex:1;padding-left:12px;white-space:nowrap;overflow:hidden}
+.page{padding:3px 10px;margin-right:6px;background:var(--btn-bg, #76aee0);border:2px solid rgba(0,0,0,0.2);border-radius:5px;font-size:14px;color:#fff}
+.next{width:34px;height:100%;display:flex;align-items:center;justify-content:center;font-size:20px}
+.messages{min-height:300px;background:var(--screen-bg, #b8d9ed);padding:15px 14px 20px;color:#111;font-size:18px;line-height:1.65}
+.message{padding-bottom:18px;margin-bottom:15px;border-bottom:2px dashed rgba(0,0,0,0.25)}
+.message:last-child{border-bottom:0;margin-bottom:0}
+.sender{display:flex;align-items:center;gap:9px;margin-bottom:5px;font-weight:bold;font-size:20px}
+.emoji{font-size:25px}
+.body{padding-left:38px;word-break:keep-all;white-space:normal}
+.bottom{height:50px;display:flex;align-items:center;background:linear-gradient(rgba(255,255,255,0.3), rgba(0,0,0,0.15));border-top:2px solid rgba(0,0,0,0.2);font-size:16px;font-weight:bold}
+.bottom-side{width:28%;height:100%;display:flex;align-items:center;justify-content:center;border-right:1px solid rgba(0,0,0,0.15)}
+.bottom-center{flex:1;height:100%;display:flex;align-items:center;justify-content:center}
+.confirm{padding:5px 24px;background:var(--btn-bg, #5c9ad2);border:2px solid rgba(0,0,0,0.2);border-radius:5px;color:#fff}
+.back{border-left:1px solid rgba(0,0,0,0.15);border-right:0}
+@media(max-width:760px){
+ body{background:#fff}.app{padding:12px}.layout{grid-template-columns:1fr}.panel{order:2}.preview-box{order:1;padding:10px}
+ .messages{font-size:16px}.sender{font-size:18px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<h1>📱 폴더폰 문자 편집기</h1>
+
+<div class="layout">
+<section class="panel">
+<h2>기본 설정</h2>
+<div class="row">
+<div><label>상단 제목</label><input id="titleInput" value="문자메시지"></div>
+<div><label>페이지</label><input id="pageInput" value="1/18"></div>
+</div>
+
+<h2 style="margin-top:20px">디자인 색상 설정</h2>
+<div class="row">
+<div><label>화면 배경색</label><input type="color" id="screenBgInput" value="#b8d9ed"></div>
+<div><label>버튼/포인트 색상</label><input type="color" id="btnBgInput" value="#5c9ad2"></div>
+</div>
+
+<h2 style="margin-top:20px">문자 목록</h2>
+<div id="editors"></div>
+
+<div class="actions">
+<button onclick="addMessage()">＋ 문자 추가</button>
+<button onclick="resetMessages()">초기화</button>
+<button class="primary" onclick="copyHTML()">티스토리 HTML 복사</button>
+</div>
+<div class="note">문자 내용에서 Enter를 누르면 줄바꿈으로 표시됩니다. HTML 복사 시 스타일이 함께 포함되어 블로그에 그대로 보여집니다.</div>
+</section>
+
+<section class="preview-box">
+<h2>실시간 미리보기</h2>
+<div class="preview">
+<div id="phone"></div>
+</div>
+<div class="actions">
+<button class="primary" onclick="saveImage()">PNG 이미지 저장</button>
+</div>
+<div class="note">이미지 저장은 브라우저에서 현재 미리보기 영역을 PNG로 변환합니다.</div>
+</section>
+</div>
+</div>
+
+<script>
+const defaultMessages=[
+ {name:"A",emoji:"✉️",body:"메시지 내용을 입력하세요."},
+ {name:"B",emoji:"✉️",body:"메시지 내용을 입력하세요."}
+];
+
+let messages=JSON.parse(localStorage.getItem("folderPhoneMessages")||"null")||defaultMessages;
+
+function esc(s){
+ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function renderEditors(){
+ const box=document.getElementById("editors");
+ box.innerHTML="";
+ messages.forEach((m,i)=>{
+  const el=document.createElement("div");
+  el.className="message-editor";
+  el.innerHTML=`
+   <div class="message-head"><b>문자 ${i+1}</b><button class="danger" onclick="removeMessage(${i})">삭제</button></div>
+   <label>이름</label><input value="${esc(m.name)}" oninput="update(${i},'name',this.value)">
+   <div class="row">
+    <div><label>이모지</label><input value="${esc(m.emoji)}" oninput="update(${i},'emoji',this.value)"></div>
+    <div></div>
+   </div>
+   <label>문자 내용</label><textarea oninput="update(${i},'body',this.value)">${esc(m.body)}</textarea>
+  `;
+  box.appendChild(el);
+ });
+}
+function update(i,key,value){
+ messages[i][key]=value;
+ localStorage.setItem("folderPhoneMessages",JSON.stringify(messages));
+ renderPhone();
+}
+function addMessage(){
+ messages.push({name:"이름",emoji:"✉️",body:"문자 내용을 입력하세요."});
+ renderEditors();renderPhone();
+}
+function removeMessage(i){
+ if(messages.length<=1)return;
+ messages.splice(i,1);
+ renderEditors();renderPhone();
+}
+function resetMessages(){
+ messages=JSON.parse(JSON.stringify(defaultMessages));
+ localStorage.removeItem("folderPhoneMessages");
+ document.getElementById("titleInput").value="문자메시지";
+ document.getElementById("pageInput").value="1/18";
+ document.getElementById("screenBgInput").value="#b8d9ed";
+ document.getElementById("btnBgInput").value="#5c9ad2";
+ renderEditors();renderPhone();
+}
+function renderPhone(){
+ const title=esc(document.getElementById("titleInput").value);
+ const page=esc(document.getElementById("pageInput").value);
+ const screenBg=document.getElementById("screenBgInput").value;
+ const btnBg=document.getElementById("btnBgInput").value;
+
+ const html=`
+ <div class="phone-shell" id="capture" style="--screen-bg: ${screenBg}; --btn-bg: ${btnBg};">
+  <div class="phone-screen">
+   <div class="topbar">
+    <div class="nav">◀</div><div class="title">${title}</div><div class="page">${page}</div><div class="next">▶</div>
+   </div>
+   <div class="messages">
+    ${messages.map((m,i)=>`
+     <div class="message">
+      <div class="sender"><span class="emoji">${esc(m.emoji)}</span><span>${esc(m.name)}</span></div>
+      <div class="body">${esc(m.body).replace(/\n/g,"<br>")}</div>
+     </div>`).join("")}
+   </div>
+   <div class="bottom">
+    <div class="bottom-side">메뉴</div>
+    <div class="bottom-center"><div class="confirm">확인</div></div>
+    <div class="bottom-side back">이전</div>
+   </div>
+  </div>
+ </div>`;
+ document.getElementById("phone").innerHTML=html;
+ localStorage.setItem("folderPhoneTitle",document.getElementById("titleInput").value);
+ localStorage.setItem("folderPhonePage",document.getElementById("pageInput").value);
+ localStorage.setItem("folderPhoneScreenBg",screenBg);
+ localStorage.setItem("folderPhoneBtnBg",btnBg);
+}
+
+document.getElementById("titleInput").addEventListener("input",renderPhone);
+document.getElementById("pageInput").addEventListener("input",renderPhone);
+document.getElementById("screenBgInput").addEventListener("input",renderPhone);
+document.getElementById("btnBgInput").addEventListener("input",renderPhone);
+
+function copyHTML(){
+ const target=document.querySelector("#capture");
+ const clone=target.cloneNode(true);
+ clone.querySelectorAll("[id]").forEach(x=>x.removeAttribute("id"));
+
+ const phoneStyle=`
+ <style>
+ .phone-shell{width:100%;max-width:400px;margin:10px auto;background:#d9d9d9;border:3px solid #555;border-radius:12px;padding:7px;box-shadow:inset 0 0 0 2px #eee,0 3px 8px rgba(0,0,0,.25);font-family:Arial,"Malgun Gothic",sans-serif;box-sizing:border-box}
+ .phone-screen{width:100%;background:var(--screen-bg, #b8d9ed);border:3px solid #333;box-shadow:inset 0 0 12px rgba(0,0,0,.25);overflow:hidden;box-sizing:border-box}
+ .topbar{height:48px;display:flex;align-items:center;background:linear-gradient(rgba(255,255,255,0.4), rgba(0,0,0,0.1));border-bottom:2px solid rgba(0,0,0,0.2);color:#111;font-weight:bold;font-size:20px;box-sizing:border-box}
+ .nav{width:42px;height:100%;display:flex;align-items:center;justify-content:center;border-right:1px solid rgba(0,0,0,0.15);font-size:24px}
+ .title{flex:1;padding-left:12px;white-space:nowrap;overflow:hidden}
+ .page{padding:3px 10px;margin-right:6px;background:var(--btn-bg, #76aee0);border:2px solid rgba(0,0,0,0.2);border-radius:5px;font-size:14px;color:#fff}
+ .next{width:34px;height:100%;display:flex;align-items:center;justify-content:center;font-size:20px}
+ .messages{min-height:300px;background:var(--screen-bg, #b8d9ed);padding:15px 14px 20px;color:#111;font-size:18px;line-height:1.65;box-sizing:border-box}
+ .message{padding-bottom:18px;margin-bottom:15px;border-bottom:2px dashed rgba(0,0,0,0.25)}
+ .message:last-child{border-bottom:0;margin-bottom:0}
+ .sender{display:flex;align-items:center;gap:9px;margin-bottom:5px;font-weight:bold;font-size:20px}
+ .emoji{font-size:25px}
+ .body{padding-left:38px;word-break:keep-all;white-space:normal}
+ .bottom{height:50px;display:flex;align-items:center;background:linear-gradient(rgba(255,255,255,0.3), rgba(0,0,0,0.15));border-top:2px solid rgba(0,0,0,0.2);font-size:16px;font-weight:bold;box-sizing:border-box}
+ .bottom-side{width:28%;height:100%;display:flex;align-items:center;justify-content:center;border-right:1px solid rgba(0,0,0,0.15)}
+ .bottom-center{flex:1;height:100%;display:flex;align-items:center;justify-content:center}
+ .confirm{padding:5px 24px;background:var(--btn-bg, #5c9ad2);border:2px solid rgba(0,0,0,0.2);border-radius:5px;color:#fff}
+ .back{border-left:1px solid rgba(0,0,0,0.15);border-right:0}
+ </style>
+ `;
+
+ const finalHTML = phoneStyle + clone.outerHTML;
+ navigator.clipboard.writeText(finalHTML).then(()=>alert("전체 스타일이 포함된 HTML이 복사되었습니다! 티스토리 HTML 모드에 붙여넣으세요."));
+}
+
+function saveImage(){
+ const target=document.querySelector("#capture");
+ const rect=target.getBoundingClientRect();
+ const scale=2;
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${rect.width*scale}" height="${rect.height*scale}">
+ <foreignObject width="100%" height="100%" transform="scale(${scale})">
+  ${new XMLSerializer().serializeToString(target)}
+ </foreignObject></svg>`;
+ const blob=new Blob([svg],{type:"image/svg+xml;charset=utf-8"});
+ const url=URL.createObjectURL(blob);
+ const img=new Image();
+ img.onload=()=>{
+  const c=document.createElement("canvas");c.width=rect.width*scale;c.height=rect.height*scale;
+  const ctx=c.getContext("2d");ctx.drawImage(img,0,0);
+  URL.revokeObjectURL(url);
+  c.toBlob(b=>{
+   const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="folder-phone-message.png";a.click();
+  },"image/png");
+ };
+ img.src=url;
+}
+
+document.getElementById("titleInput").value=localStorage.getItem("folderPhoneTitle")||"문자메시지";
+document.getElementById("pageInput").value=localStorage.getItem("folderPhonePage")||"1/18";
+document.getElementById("screenBgInput").value=localStorage.getItem("folderPhoneScreenBg")||"#b8d9ed";
+document.getElementById("btnBgInput").value=localStorage.getItem("folderPhoneBtnBg")||"#5c9ad2";
+
+renderEditors();renderPhone();
+</script>
+</body>
+</html>
